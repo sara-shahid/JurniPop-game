@@ -1,0 +1,1051 @@
+# JURNIPOP — MASTER GAME REDESIGN, DEVELOPMENT & QUALITY ASSURANCE PROMPT
+
+Act as a senior game designer, gameplay programmer, Phaser developer, React developer, backend engineer and QA tester.
+
+Your task is to transform my existing project, **JurniPop**, into a polished, enjoyable, original 2D action-adventure game with meaningful exploration, survival, environmental challenges and a connected story.
+
+This is an existing project. I do NOT want a new game built from scratch. I want you to understand the existing codebase, improve its weak systems, redesign repetitive missions and implement the improvements without breaking working features.
+
+I will personally play-test the game after implementation. Therefore, prioritize real, playable mechanics over impressive descriptions, mockups or features that only appear to exist.
+
+---
+
+# PART 1 — UNDERSTAND THE GAME'S IDENTITY
+
+## 1.1 What JurniPop should be
+
+JurniPop is a 2D action-adventure game inspired by real-world environments, places, situations and challenges.
+
+The player controls an original Pakistani-inspired heroine who explores connected regions, encounters unexpected situations, survives environmental dangers, discovers things, helps people and gradually uncovers a larger story.
+
+The game should combine:
+
+- Adventure and exploration.
+- Platforming and traversal.
+- Environmental survival.
+- Stealth and evasion.
+- Wildlife encounters.
+- Meaningful NPC interactions.
+- Environmental investigation.
+- Interesting discoveries and rewards.
+- A connected story across multiple regions.
+
+The game should be enjoyable for children, teenagers and university students.
+
+It should feel like an actual adventure game, not an educational assignment, a collection of chores or a sequence of repetitive object interactions.
+
+## 1.2 The most important design principle
+
+**Make the player want to explore, not merely complete instructions.**
+
+The player should sometimes wonder:
+
+- What is beyond that path?
+- Why is this place abandoned?
+- What is happening in this environment?
+- Is there another way through this area?
+- What happens if I take this route?
+- Can I get through this situation without losing health?
+- What unexpected discovery is waiting ahead?
+
+Use the environment, characters, sound, visual clues and gameplay to create curiosity.
+
+Do not explain everything through long dialogue boxes.
+
+## 1.3 The protagonist and original identity
+
+Maintain JurniPop's original protagonist identity.
+
+The heroine should remain visually consistent with the established design:
+
+- Navy-blue costume.
+- Gold embroidery and details.
+- Burgundy cape lining.
+- Dark-brown long hair.
+- Hood with her face fully visible.
+- Premium adventure-character appearance.
+
+Do not add a niqab.
+
+Do not identify the heroine as Burka Avenger in dialogue, hints, UI, story descriptions or Solo Mode.
+
+Pakistani inspiration should appear through the environment, architecture, clothing details, culture, local landscapes and storytelling. Do not copy an existing character's powers, story or identity.
+
+## 1.4 Companion rules
+
+Miko is an optional companion.
+
+Strict Solo Mode must mean:
+
+- No Miko sprite.
+- No Miko movement.
+- No Miko dialogue.
+- No Miko voice.
+- No Miko hints.
+- No queued Miko audio.
+- No hidden companion behaviour or background companion actions.
+
+Companion Mode can enable the companion features.
+
+Preserve the existing mode-selection behaviour.
+
+---
+
+# PART 2 — EXISTING PROJECT: AUDIT BEFORE MODIFYING
+
+The previous project audit reported the following architecture and systems. Treat these as reported findings, not unquestionable facts. Verify them directly against the current source code before editing.
+
+## 2.1 Existing architecture
+
+Reported stack:
+
+- React 19.
+- Tailwind CSS v4.
+- Phaser 3.90 with Arcade Physics.
+- Express 5.
+- Socket.IO.
+- MongoDB with in-memory fallback.
+- Vite.
+- vite-plugin-pwa.
+- Browser localStorage offline save queue.
+
+Important files include:
+
+- `src/App.jsx`
+- `src/game/BazaarScene.js`
+- `src/game/spriteGenerator.js`
+- `src/game/soundEffects.js`
+- `src/game/gamepadInput.js`
+- `src/data/gameData.js`
+- `src/components/GameplayHUD.jsx`
+- `src/components/GameView.jsx`
+- `src/components/CompletionModal.jsx`
+- `server.js`
+- `server/gameRules.js`
+- `src/game/levels/level1GulzarVillage.js`
+- `src/game/levels/level2KiteHills.js`
+- `src/game/levels/level3LotusCanal.js`
+- `src/game/levels/level4SunsetTidepools.js`
+- `src/game/levels/level5CrystalFrost.js`
+- `src/game/levels/level6SkyCitadel.js`
+
+Verify actual filenames and imports before using them.
+
+## 2.2 Existing world
+
+The reported game contains six interconnected regions, each with a 2560 × 1760 map:
+
+1. Gulzar Village.
+2. Kite Hills.
+3. Lotus Canal.
+4. Sunset Tidepools.
+5. Crystal Frost.
+6. Sky Citadel.
+
+Existing world features reportedly include:
+
+- Region portals.
+- Buildings and interiors.
+- Bridges.
+- Water zones.
+- Wind streams.
+- Ice zones.
+- Ferry rafts.
+- Valley Atlas.
+
+Preserve the connected world and its useful geometry. Improve the world instead of unnecessarily replacing it.
+
+## 2.3 Existing player mechanics
+
+Reported mechanics:
+
+| Action | Keyboard |
+|---|---|
+| Movement | WASD / Arrow keys |
+| Sneak | Hold Shift |
+| Hop | Space |
+| Dash | C |
+| Context interaction | E |
+| Fanoos | F |
+| Context pocket tool | Q |
+| Direct pebble | G |
+| Hint | H |
+| Clue Book | J |
+| Valley Atlas | M |
+| Pause | P / Escape |
+
+Reported movement speeds:
+
+- Dash: 560 px/s.
+- Sneak: 175 px/s.
+- Bicycle: 430 px/s.
+
+Other reported features:
+
+- Four-direction animated heroine.
+- Miko animations.
+- Guard and villager sprite assets.
+- Moving ferry carry physics.
+- Gamepad support.
+- Mobile multi-touch controls.
+
+Verify every actual control and mechanic in code. Do not invent a new key binding just because it appears convenient.
+
+If an existing control is contextual, preserve its contextual behaviour unless there is a strong gameplay reason to change it.
+
+## 2.4 Existing progression and online systems
+
+Preserve and verify:
+
+- Registration and login.
+- Password security.
+- Guest-to-registered account migration.
+- MongoDB persistence.
+- In-memory fallback.
+- Offline save queue.
+- Mission completion and validated scoring.
+- Coins.
+- Cosmetic shop.
+- Achievements.
+- Global and weekly leaderboards.
+- Daily and weekly challenges.
+- Online World Hub.
+- Socket.IO player movement.
+- WebRTC voice chat.
+- PWA installation.
+- Offline solo progress.
+- Low Graphics mode.
+- Mobile and gamepad support.
+
+Do not rewrite working systems just to make the architecture look cleaner.
+
+---
+
+# PART 3 — FUNDAMENTALLY REDESIGN THE 18 MISSIONS
+
+There must remain exactly:
+
+- 6 regions.
+- 3 missions per region.
+- 18 mission IDs: 1–18.
+- No 1A, 1B or 1C mission naming.
+- 1–2 clues per mission.
+- 1 Valley Lamp reward per mission.
+
+Preserve existing IDs and compatibility.
+
+However, mission objectives, gameplay, level layouts, environmental events and story progression may be redesigned.
+
+## 3.1 Eliminate repetitive mission design
+
+The old missions relied too heavily on:
+
+- Artificial sockets.
+- Unrelated switches.
+- Arbitrary mirrors and beams.
+- Chime sequences.
+- Random object placement.
+- Fetch-and-return chores.
+- Repeatedly pressing E on several objects.
+- Repeating the same route-and-interaction structure with different names.
+
+Remove these patterns wherever they do not serve a believable purpose.
+
+A valve is not automatically a better puzzle than a socket. A warning flag is not automatically interesting because it is different from a switch.
+
+An interaction must have a clear reason to exist in that particular environment.
+
+Do not make every mission about collecting something, activating something and reaching an exit.
+
+## 3.2 Give every mission a distinct primary gameplay experience
+
+Every mission must have one clearly identifiable primary experience.
+
+Possible experiences include:
+
+- Exploration.
+- Survival.
+- Stealth.
+- Escape.
+- Platforming.
+- Climbing.
+- Vehicle navigation.
+- Wildlife observation and evasion.
+- Environmental investigation.
+- NPC protection.
+- Resource management.
+- Route discovery.
+- Time-sensitive navigation.
+- Multi-stage environmental challenges.
+
+These are not a checklist to force into every mission.
+
+Each mission may use secondary mechanics, but the player should experience something noticeably different from the other missions.
+
+Before implementation, internally compare all 18 missions and remove mechanical repetition.
+
+## 3.3 Regional gameplay identities
+
+Use these as guiding identities, not rigid limitations.
+
+**Region 1 — Gulzar Village**
+
+Everyday exploration, village life, traffic, flooding, hidden paths and stealth.
+
+**Region 2 — Kite Hills**
+
+Mountain traversal, wind, elevation, forest environments, climbing and environmental danger.
+
+**Region 3 — Lotus Canal**
+
+Water movement, ferry navigation, wildlife, orchards, marshland and environmental investigation.
+
+**Region 4 — Sunset Tidepools**
+
+Coastal exploration, changing tides, ocean currents, marine wildlife and storm survival.
+
+**Region 5 — Crystal Frost**
+
+Cold survival, mountain routes, snow, ice, visibility, climbing and shelter management.
+
+**Region 6 — Sky Citadel**
+
+Complex exploration, infiltration, connected story revelations and a memorable final adventure.
+
+The regions should look and feel different, not merely use different background colours.
+
+## 3.4 Mission redesign requirements
+
+Review the previously proposed 18 missions and retain strong ideas where appropriate.
+
+Use the following as the starting design direction:
+
+| Mission | Design direction |
+|---|---|
+| M1 — Flash-Flood Alert | A fast-moving flood-navigation and escape experience. The rising water and current should be the main challenge, not repeatedly activating objects. |
+| M2 — Poacher Traps | A stealth and wildlife-protection experience involving patrol observation, cover, trap awareness and a meaningful escape. |
+| M3 — Insulin Run | A bicycle navigation challenge through believable market traffic, with careful delivery and meaningful route choices. |
+| M4 — Runaway Carts | A mountain traversal challenge involving moving carts, elevation, timing and safe navigation. |
+| M5 — Brushfire Perimeter | Smoke awareness, wind direction, visibility and safe evacuation outside the active fire perimeter. Never require solo firefighting. |
+| M6 — Logging Yard | A night-time infiltration experience involving darkness, Fanoos visibility, guard behaviour, discovery and escape. |
+| M7 — Stranded Ferry | A moving-platform and water-current survival experience involving balance, timing and drifting obstacles. |
+| M8 — Toxic Dye Spill | An environmental investigation through safe paths around contamination, with believable discovery and consequences. |
+| M9 — Wild Boar Encounter | Wildlife observation, warning behaviour, evasion and protection of people without attacking or provoking animals. |
+| M10 — Storm Tide | Coastal survival involving changing water levels, safe shelter and route timing. |
+| M11 — Turtle Hatchlings | Wildlife protection in a dark coastal environment. Artificial light and predator behaviour must have understandable consequences. |
+| M12 — Smuggler Cove | A stealth and exploration mission with two genuinely different routes and a meaningful escape phase. |
+| M13 — Cold Survival | Warmth management, wind protection, shelter and safe route selection. Thin ice must be something to avoid, not a required shortcut. |
+| M14 — Snow Cornice | Recognizing environmental warnings, avoiding an unstable route and navigating a safe mountain detour. |
+| M15 — Blizzard Supply Run | Wind, visibility, shelter timing and carrying supplies through a difficult mountain environment. |
+| M16 — Blackout Escort | A genuinely interactive NPC escort where the NPC follows, reacts, needs protection and responds to danger. |
+| M17 — Storm Crisis | A meaningful emergency-prioritisation challenge where the player evaluates danger and protects people. Avoid turning it into three unrelated object interactions. |
+| M18 — Valley Finale | A memorable final adventure combining learned skills, environmental challenges, exploration and a meaningful story conclusion. |
+
+You may improve or replace individual mission concepts if you can create a better and more enjoyable experience. Explain the reason for major changes in your final report.
+
+## 3.5 Required mission design quality
+
+For every mission, define:
+
+1. Mission title.
+2. Region and location.
+3. Story situation.
+4. Why the heroine is there.
+5. Main objective.
+6. Primary gameplay experience.
+7. Secondary mechanics.
+8. What the player actually does during most of the mission.
+9. Environmental dangers.
+10. NPC or wildlife behaviour, if relevant.
+11. Clues and discoveries.
+12. Failure conditions.
+13. Completion condition.
+14. Difficulty adjustments.
+15. Existing mechanics reused.
+16. New mechanics required.
+17. How this mission differs from all other missions.
+
+A mission should have a believable beginning, an interesting middle and a satisfying conclusion.
+
+Do not create a mission whose entire gameplay is three interactions followed by a walk to the exit.
+
+---
+
+# PART 4 — MAKE SURVIVAL REAL
+
+The current audit identifies a serious bug: the three-heart system does not trigger actual failure.
+
+Fix this properly.
+
+## 4.1 Health
+
+Preserve the three-heart HUD:
+
+- Maximum health: 3 hearts.
+- Standard damage: usually 1 heart.
+- Severe damage: 2 hearts where justified.
+- Instant death: only for clearly communicated, exceptional hazards.
+
+Examples of possible standard damage:
+
+- Collision with moving hazards.
+- Falling debris.
+- Wildlife attacks.
+- Traps.
+- Electrical or environmental contact.
+- Dangerous water impacts.
+
+Do not make every small collision cause damage.
+
+## 4.2 Damage feedback
+
+When the heroine is hurt, provide:
+
+- A clear hurt animation or flash.
+- Knockback where appropriate.
+- Brief movement feedback.
+- Camera shake where appropriate.
+- A sound effect.
+- A visible health update.
+- Temporary invulnerability after ordinary damage.
+
+Avoid excessive flashing or camera shake.
+
+The player must understand what caused the damage.
+
+## 4.3 Actual death
+
+When health reaches zero:
+
+1. Set a genuine failed state.
+2. Prevent additional player movement and mission actions.
+3. Play the death/game-over feedback.
+4. Increment the death count correctly.
+5. Trigger the existing `onMissionFailed` callback.
+6. Show the existing Game Over interface.
+7. Offer eligible checkpoint continuation, mission restart or exit.
+
+Never silently reset lives to three.
+
+Never let a player continue completing a mission after the failed state has been set.
+
+Prevent multiple simultaneous death callbacks.
+
+## 4.4 Hazard telegraphing
+
+Danger must be readable.
+
+Examples:
+
+- Rockfall: ground shadow appears before impact.
+- Lightning: visible ground warning area before strike.
+- Boar: clear body movement and charge direction before attack.
+- Thin ice: visible cracks and warning sound.
+- Strong wind: environmental movement and audio buildup.
+- Electrical danger: visible sparking and a clearly marked danger area.
+- Flood current: visible water movement and directional force.
+
+Give players enough time to react.
+
+Do not use invisible damage zones or unexplained instant deaths.
+
+---
+
+# PART 5 — ENVIRONMENTAL SURVIVAL SYSTEMS
+
+Introduce survival systems only where they create a meaningful experience.
+
+Do not add a gauge to every mission simply to make the game appear complex.
+
+Possible systems:
+
+## 5.1 Water and current
+
+- Directional current forces.
+- Different water depth behaviour.
+- Safe ground and shelter areas.
+- Moving water hazards.
+- Clear warnings before dangerous surges.
+- Fair collision and pushback.
+
+Deep water must not simply block movement if the mission requires the player to experience water danger.
+
+However, do not create unavoidable drowning traps.
+
+## 5.2 Smoke and air
+
+Use an Air Gauge only in missions where smoke is important.
+
+- Smoke should have visible density and movement.
+- Wind direction should influence smoke.
+- Air should recover in safe areas.
+- The player should be able to identify a safer route.
+- The heroine must not be required to fight an active fire.
+
+## 5.3 Cold and warmth
+
+Use Warmth Gauge only where cold exposure is important.
+
+- Exposed areas reduce warmth.
+- Sheltered locations restore warmth.
+- Warmth loss should be communicated visually and audibly.
+- The player should have reasonable opportunities to recover.
+- Thin ice should be avoidable through visible environmental clues.
+
+## 5.4 Wildlife
+
+Wildlife must behave believably.
+
+Examples:
+
+- Animals show warning behaviour before attacking.
+- Some animals flee rather than attack.
+- Dangerous encounters have readable movement.
+- The player can avoid, retreat or find cover.
+- Wildlife should not behave like ordinary human enemies.
+
+Do not make animals attack randomly without warning.
+
+Do not reward unnecessary harm to wildlife.
+
+## 5.5 Stealth
+
+Implement a real stealth system.
+
+Potential states:
+
+- Patrol.
+- Suspicious.
+- Investigating.
+- Alert.
+- Chasing.
+- Returning to patrol.
+
+Use:
+
+- Line of sight.
+- Vision cones.
+- Cover.
+- Movement speed.
+- Sound or pebble distractions.
+- Fanoos visibility effects where appropriate.
+
+The Fanoos should have meaningful advantages and disadvantages. For example, it may help the player see in darkness but expose their position in a stealth area.
+
+Do not make every guard detect the player instantly.
+
+---
+
+# PART 6 — CHECKPOINTS AND DIFFICULTY
+
+The reported difficulty settings already contain checkpoint limits:
+
+- Easy: 3 checkpoints.
+- Medium: 2 checkpoints.
+- Hard: 1 checkpoint.
+
+Verify the actual data structure and implement it correctly.
+
+Recommended initial checkpoint-continue rules:
+
+- Easy: up to 2 checkpoint continues.
+- Medium: 1 checkpoint continue.
+- Hard: 0 continues; death requires a mission restart.
+
+A checkpoint must preserve the appropriate mission progress, clues and collected rewards without duplicating rewards or corrupting saved data.
+
+On death, the Game Over interface should clearly explain:
+
+- What caused the failure.
+- Whether a checkpoint continue is available.
+- How many continues remain.
+- What happens if the player restarts.
+
+Difficulty should affect challenge intensity, not remove the core story or objectives.
+
+**Easy**
+- More forgiving hazard timing.
+- Slower enemy behaviour.
+- More warning time.
+- More checkpoints.
+- More forgiving survival gauges.
+
+**Medium**
+- Intended standard experience.
+
+**Hard**
+- Faster hazards and enemies.
+- Shorter warning windows, while remaining fair.
+- Fewer checkpoints.
+- More demanding survival management.
+- More serious failure consequences.
+
+Do not make Hard mode unfair through invisible hazards or unavoidable damage.
+
+---
+
+# PART 7 — PLAYER CONTROLS AND ACCESSIBILITY
+
+Preserve keyboard, mobile multi-touch and gamepad support.
+
+Add a mobile Sneak control because stealth missions need it.
+
+The control should work consistently with keyboard Sneak.
+
+Verify all gamepad mappings against the actual input code.
+
+Do not introduce conflicting controls.
+
+## Mobile requirements
+
+- Touch controls should not cover important gameplay areas.
+- Buttons must be large enough to use.
+- Multi-touch must allow simultaneous movement and actions.
+- Sneak, Hop, Dash and contextual interaction must work correctly.
+- Survival bars must remain readable on small screens.
+- Warning indicators must be visible without excessive text.
+
+## Low Graphics and performance
+
+JurniPop should remain lightweight.
+
+Avoid:
+
+- Excessive particle systems.
+- Too many simultaneously active physics bodies.
+- Expensive lighting effects.
+- Unnecessary full-screen effects.
+- Large, uncompressed assets.
+- Continuous expensive AI calculations for distant NPCs.
+
+Use distance-based updates or other appropriate optimisations.
+
+The game should remain playable on modest devices and ordinary browsers.
+
+---
+
+# PART 8 — WORLD, STORY AND REWARDS
+
+The six regions should feel connected.
+
+The player should gradually discover a larger story rather than completing 18 unrelated emergencies.
+
+Use environmental storytelling:
+
+- Damaged structures.
+- Unusual tracks.
+- Local characters.
+- Abandoned areas.
+- Changes in weather.
+- Strange events.
+- Objects that reveal past events.
+- Visual clues that connect regions.
+
+Clues must be interesting and relevant.
+
+Do not create clues just to fill a quota.
+
+Preserve 1–2 clues and one Valley Lamp reward per mission, but make them feel like discoveries.
+
+Rewards should motivate exploration.
+
+Do not make every collectible a mandatory fetch objective.
+
+The Valley Lamp should have a meaningful role in the larger story and progression.
+
+---
+
+# PART 9 — TECHNICAL IMPLEMENTATION RULES
+
+## 9.1 Preserve the existing architecture
+
+Do not rebuild the application.
+
+Reuse existing components, scenes, systems and data structures wherever practical.
+
+Use helper modules when they genuinely improve maintainability.
+
+Do not put every new system into one enormous scene file if a clean reusable module is more appropriate.
+
+However, do not perform a large architectural rewrite just for code style.
+
+## 9.2 Database and compatibility
+
+Preserve:
+
+- `saveVersion: 2`.
+- Existing MongoDB collections.
+- Existing account data.
+- Existing API endpoints.
+- Guest-to-account migration.
+- Offline progress queue.
+- Leaderboards.
+- Challenges.
+- Shop.
+- Achievements.
+
+Preserve the IDs 1–18 and the existing validated scoring contract.
+
+Update mission titles and metadata only while maintaining compatibility.
+
+Do not reset existing player progress.
+
+Do not create duplicate coins or rewards when syncing offline progress.
+
+Do not weaken authentication or password security.
+
+If a schema change is genuinely necessary, explain it, make it backward-compatible and provide a safe migration strategy.
+
+## 9.3 Multiplayer isolation
+
+Do not accidentally mix the Online World Hub with single-player mission systems.
+
+Preserve:
+
+- Shared plaza rooms.
+- Live player movement.
+- Gestures.
+- WebRTC audio.
+- Existing connection handling.
+
+New mission AI and environmental hazards must not appear in multiplayer hub rooms unless explicitly designed for that purpose.
+
+## 9.4 Asset creation
+
+Use the existing sprite-generation architecture where practical.
+
+New characters and hazards must visually match the game's established art style.
+
+Avoid placeholder graphics in the final implementation.
+
+Do not create many visually identical enemies with different names.
+
+Different hazard types should be visually understandable at a glance.
+
+Add suitable animations and audio feedback.
+
+---
+
+# PART 10 — IMPLEMENTATION ORDER
+
+Do not try to implement everything in one uncontrolled code edit.
+
+Work through the following stages in order. You do not need to stop after every stage to ask me to repeat instructions or approve obvious implementation details. Make sensible engineering decisions within these requirements.
+
+Before major edits, inspect the current files and protect the existing implementation through the safest available backup or version-control approach.
+
+## STAGE A — HEALTH, DAMAGE AND DEATH
+
+Implement:
+
+1. Reliable health tracking.
+2. Standard and severe damage.
+3. Knockback.
+4. Hurt feedback.
+5. Temporary invulnerability.
+6. Death state.
+7. Game Over callback.
+8. Prevention of duplicate death events.
+9. Restart behaviour.
+
+Test this before adding more hazards.
+
+## STAGE B — CHECKPOINTS
+
+Implement:
+
+1. Checkpoint activation.
+2. Checkpoint limits by difficulty.
+3. Continue counts by difficulty.
+4. Respawn position.
+5. Appropriate mission-state restoration.
+6. No duplicate reward or clue collection.
+7. Restart Mission.
+8. Exit Mission.
+
+Test death, continue and restart.
+
+## STAGE C — CORE STEALTH AI
+
+Implement one complete working enemy system first.
+
+Test:
+
+- Patrol.
+- Vision cone.
+- Suspicion.
+- Investigation.
+- Alert.
+- Chase.
+- Damage or capture.
+- Returning to patrol.
+- Cover.
+- Pebble distraction.
+- Fanoos visibility effects.
+
+Only after this works should you populate all relevant missions with enemies.
+
+## STAGE D — ENVIRONMENTAL HAZARD FRAMEWORK
+
+Implement reusable, independently testable hazard systems.
+
+Prioritise:
+
+- Water currents.
+- Moving hazards.
+- Smoke and Air Gauge.
+- Cold and Warmth Gauge.
+- Wildlife encounters.
+- Falling debris.
+- Electrical danger.
+- Crosswind events.
+
+Do not implement every possible system if it has no meaningful use in the final mission design.
+
+## STAGE E — MISSION REDESIGN AND LEVEL IMPLEMENTATION
+
+Implement missions in regional groups:
+
+- Region 1: Missions 1–3.
+- Region 2: Missions 4–6.
+- Region 3: Missions 7–9.
+- Region 4: Missions 10–12.
+- Region 5: Missions 13–15.
+- Region 6: Missions 16–18.
+
+After each region:
+
+- Build the application.
+- Check runtime errors.
+- Test the region.
+- Verify mission completion.
+- Verify health and failure behaviour.
+- Verify clues and rewards.
+- Verify mobile controls.
+
+Do not leave half-implemented mission logic behind.
+
+## STAGE F — STORY, HUD AND PRESENTATION
+
+Implement:
+
+- Mission descriptions.
+- Dialogue.
+- Completion summaries.
+- Clues.
+- Valley Lamp rewards.
+- Mission-specific HUD gauges.
+- Game Over feedback.
+- Visual and audio polish.
+
+Keep text concise and understandable.
+
+## STAGE G — FINAL QUALITY ASSURANCE
+
+Run the production build and all available relevant checks.
+
+Fix errors before reporting completion.
+
+---
+
+# PART 11 — ACCEPTANCE TESTS
+
+Do not claim a feature is complete merely because code was added.
+
+Verify its actual behaviour.
+
+## Health and death
+
+- Taking damage reduces hearts.
+- Repeated collision during invulnerability does not repeatedly drain health.
+- Zero health triggers Game Over.
+- The player cannot move after failure.
+- The Game Over callback occurs once.
+- Restart restores a valid mission state.
+
+## Checkpoints
+
+- Checkpoints activate correctly.
+- Difficulty limits are enforced.
+- Continue counts decrease correctly.
+- Respawn happens at the correct location.
+- Clues and rewards are not duplicated.
+- Restart and continue are different, correct actions.
+
+## Stealth
+
+- Guards patrol.
+- Guards detect visible players.
+- Cover blocks detection where intended.
+- Sneaking changes detection.
+- Pebble distraction works.
+- Fanoos visibility effects work.
+- Alert and chase states behave correctly.
+
+## Hazards
+
+- Water currents push in the correct direction.
+- Damage zones behave consistently.
+- Warning indicators appear before danger.
+- Safe zones work.
+- Air and Warmth gauges drain and recover correctly.
+- Hazards do not continue damaging a failed or completed player.
+
+## Missions
+
+- All 18 mission IDs remain valid.
+- Each mission starts correctly.
+- Each mission has a distinct gameplay experience.
+- Objectives can actually be completed.
+- Clues can be discovered.
+- Valley Lamp rewards are awarded once.
+- Completion summaries match the mission.
+- Mission progress saves correctly.
+
+## Controls
+
+- Keyboard.
+- Mobile multi-touch.
+- Mobile Sneak.
+- Gamepad.
+- Pause and resume.
+- Contextual interactions.
+
+## Existing systems
+
+- Login and registration.
+- Guest migration.
+- Save loading.
+- Save syncing.
+- MongoDB compatibility.
+- Leaderboards.
+- Challenges.
+- Shop.
+- Achievements.
+- World Hub.
+- Voice chat.
+- PWA installation.
+- Offline solo progress.
+- Low Graphics mode.
+- Strict Solo Mode.
+
+Do not claim these systems passed unless they were actually checked.
+
+---
+
+# PART 12 — HOW TO HANDLE PROBLEMS
+
+If a proposed mechanic cannot be implemented reliably with the existing architecture:
+
+1. Identify the limitation.
+2. Explain why it matters.
+3. Suggest the simplest reliable alternative.
+4. Preserve the core gameplay experience.
+
+Do not invent APIs, controls, functions or files.
+
+Do not silently remove features.
+
+Do not replace a working feature with a visual placeholder.
+
+Do not hide errors with empty catch blocks.
+
+Do not report a successful build if the build was not run.
+
+If a test cannot be performed automatically, identify it as requiring manual play-testing.
+
+If an existing system is broken before your changes, report it separately from regressions caused by your work.
+
+---
+
+# PART 13 — FINAL REPORT AND PLAY-TEST HANDOFF
+
+When implementation is complete, provide a concise but useful report containing:
+
+## A. Mission redesign
+- Final titles of all 18 missions.
+- Primary gameplay experience for each.
+- Important changes from the previous missions.
+
+## B. Systems implemented
+- Health and death.
+- Checkpoints.
+- Stealth.
+- Environmental hazards.
+- NPC behaviour.
+- HUD.
+- Controls.
+- Story and rewards.
+
+## C. Files changed
+List the actual files changed and briefly explain why.
+
+## D. Verification
+For each important feature, mark it as:
+
+- Implemented and tested.
+- Implemented but requires manual play-testing.
+- Partially implemented.
+- Not implemented.
+
+Include actual build/test results.
+
+## E. Existing features preserved
+Report the status of authentication, saves, multiplayer, PWA, offline sync, mobile, gamepad and Solo Mode.
+
+## F. Manual play-testing checklist
+Give me a practical list of things to test while playing the game, including the mission or location where I should test each feature.
+
+Do not claim that gameplay is enjoyable or balanced merely because the code compiles. Actual play-testing is required.
+
+---
+
+# FINAL CREATIVE STANDARD
+
+JurniPop should create the feeling of being on an adventure.
+
+I want players to:
+
+- Explore places they have not seen before.
+- Discover unexpected situations.
+- Enjoy movement and traversal.
+- Feel tension when danger approaches.
+- Learn how environments behave.
+- Make meaningful decisions.
+- Protect people and wildlife.
+- Find hidden clues.
+- Improve their skills.
+- Feel rewarded for exploration.
+- Look forward to entering the next region.
+
+Do not turn the game into a sequence of 18 chores.
+
+Do not confuse more features with better gameplay.
+
+Do not confuse different object names with different mission design.
+
+Do not make survival unfair.
+
+Do not make every mission depend on the same gameplay loop.
+
+**A good JurniPop mission must be enjoyable to play even before the player receives its completion reward.**
+
+## YOUR INSTRUCTIONS
+
+Use the complete existing project as your source of truth.
+
+Inspect the actual files, understand the dependencies, make a realistic implementation plan internally, and then execute the stages above in order.
+
+Do not ask me to repeat the project requirements.
+
+Do not stop after giving me another design document when implementation is possible.
+
+Do not make destructive changes without protecting the existing work.
+
+Make sensible decisions independently within the requirements.
+
+If the environment imposes a time, context or execution limit, finish the current stage in a stable state, clearly record what remains and continue from the actual project state when possible.
+
+My responsibility is to run and play-test the game. Your responsibility is to make the implementation reliable, explain what changed and tell me exactly what to test.
+
+**Now begin by inspecting the complete existing JurniPop project and proceed with this master development brief.**

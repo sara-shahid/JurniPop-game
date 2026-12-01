@@ -9,8 +9,68 @@
 @layer base {
   html,
   body {
-    background-color: #182536;
-    color: #F4EBDD;
+    background-color: #F4EBDD;
+    color: #2A1E17;
     font-family: var(--font-sans);
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.game-touch-surface {
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@keyframes jurniMoteFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translate3d(12px, -20px, 0) scale(1.25);
+    opacity: 0.85;
+  }
+}
+
+@keyframes jurniBackdropBreath {
+  0%, 100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.045) translate3d(-0.6%, -0.4%, 0);
+  }
+}
+
+@keyframes jurniScreenFade {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-jurni-mote {
+  animation: jurniMoteFloat 5.5s ease-in-out infinite;
+}
+
+.animate-jurni-backdrop {
+  animation: jurniBackdropBreath 16s ease-in-out infinite;
+}
+
+.animate-jurni-enter {
+  animation: jurniScreenFade 360ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-jurni-mote,
+  .animate-jurni-backdrop,
+  .animate-jurni-enter {
+    animation: none;
   }
 }

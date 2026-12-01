@@ -700,7 +700,7 @@ export default function Heroine() {
       xmlns="http://www.w3.org/2000/svg"
       className="w-full h-full"
       role="img"
-      aria-label="JurniPop heroine wearing a navy blue embroidered costume and burgundy-lined cape"
+      aria-label="Burka Avenger wearing a navy blue embroidered costume and burgundy-lined cape"
     >
       <defs>
         <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1">

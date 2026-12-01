@@ -102,7 +102,7 @@ export default function StartScreen({ onStart }) {
         </div>
 
         <span className="hidden text-[10px] tracking-[0.3em] text-[#D8D4CE]/70 sm:block">
-          A WORLD WAITING TO BE DISCOVERED
+          EXPLORE · HELP · DISCOVER
         </span>
       </header>
 
@@ -118,7 +118,7 @@ export default function StartScreen({ onStart }) {
             <Heroine />
           </div>
 
-          {/* Piko */}
+          {/* Miko */}
           <div className="absolute bottom-[1%] right-[1%] z-20 h-[215px] w-[155px] sm:right-[8%] sm:h-[285px] sm:w-[205px] lg:bottom-[4%] lg:right-[9%] lg:h-[320px] lg:w-[230px]">
             <Miko />
           </div>
@@ -140,7 +140,7 @@ export default function StartScreen({ onStart }) {
           <div className="mx-auto mt-6 h-[3px] w-16 bg-[#E58E61] lg:mx-0" />
 
           <p className="mx-auto mt-5 max-w-[340px] text-sm leading-7 text-[#E3DDE0] sm:text-base lg:mx-0">
-            A mysterious world. Unexpected challenges. Endless possibilities.
+            A bright village world. Fun challenges. Exciting adventures.
           </p>
 
           <p className="mt-3 text-xs italic text-[#EBC878]">
@@ -165,7 +165,7 @@ export default function StartScreen({ onStart }) {
         {/* BOTTOM DETAILS */}
         <div className="relative z-30 flex items-center justify-between px-6 py-5 text-[9px] tracking-[0.18em] text-white/40 sm:px-12 lg:absolute lg:bottom-0 lg:w-full lg:px-20">
           <span>JURNIPOP © 2026</span>
-          <span>EXPLORE · DISCOVER · EXPERIENCE</span>
+          <span>EXPLORE · HELP · PROTECT</span>
         </div>
       </section>
     </main>
