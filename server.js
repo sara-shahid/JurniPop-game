@@ -28,19 +28,140 @@ import {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
 const PORT = Number(process.env.PORT) || 3000;
 const HOST = "0.0.0.0";
 const MONGODB_URI = (process.env.MONGODB_URI || "").trim();
 const MONGODB_DB_NAME = (process.env.MONGODB_DB_NAME || "jurnipop").trim();
-const SESSION_SECRET = (process.env.SESSION_SECRET || "").trim() || crypto.randomBytes(32).toString("hex");
+const RAW_SESSION_SECRET = (process.env.SESSION_SECRET || "").trim();
+if (IS_PRODUCTION && RAW_SESSION_SECRET.length < 32) {
+  console.error(
+    "[JurniPop] FATAL: SESSION_SECRET must be set to a permanent secret of at least 32 characters when NODE_ENV=production."
+  );
+  process.exit(1);
+}
+if (!RAW_SESSION_SECRET) {
+  console.warn(
+    "[JurniPop] WARNING: SESSION_SECRET is not set. Using a temporary development secret (sessions will reset on restart)."
+  );
+}
+const SESSION_SECRET = RAW_SESSION_SECRET || crypto.randomBytes(32).toString("hex");
 const SESSION_COOKIE_NAME = "jurnipop_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 const REWARDED_AD_PROVIDER = (process.env.REWARDED_AD_PROVIDER || "").trim();
 const REWARDED_AD_SECRET = (process.env.REWARDED_AD_SECRET || "").trim();
 
+const ALLOWED_ORIGINS = new Set(
+  String(process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => {
+      try {
+        return new URL(item).origin;
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean)
+);
+
 const app = express();
+app.set("trust proxy", 1);
 app.disable("x-powered-by");
+
+function isHttpsRequest(req) {
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  return Boolean(req.secure || forwardedProto === "https");
+}
+
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  res.setHeader("Permissions-Policy", "camera=(), geolocation=(), microphone=(self)");
+  if (IS_PRODUCTION) {
+    res.setHeader("X-Frame-Options", "SAMEORIGIN");
+    res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
+    res.setHeader(
+      "Content-Security-Policy",
+      [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob:",
+        "media-src 'self' data: blob:",
+        "connect-src 'self' ws: wss: https://fonts.googleapis.com https://fonts.gstatic.com",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "frame-ancestors 'self'",
+      ].join("; ")
+    );
+    if (isHttpsRequest(req)) {
+      res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    }
+  }
+  next();
+});
+
 app.use(express.json({ limit: "120kb" }));
+
+function createRateLimiter({ windowMs, max, keyPrefix, message }) {
+  const buckets = new Map();
+  const cleanupTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [key, entry] of buckets.entries()) {
+      if (now >= entry.resetAt) buckets.delete(key);
+    }
+  }, Math.max(30_000, windowMs));
+  cleanupTimer.unref();
+
+  return (req, res, next) => {
+    const now = Date.now();
+    const clientIp = String(req.ip || req.socket?.remoteAddress || "unknown").slice(0, 64);
+    const key = `${keyPrefix}:${clientIp}`;
+    let entry = buckets.get(key);
+    if (!entry || now >= entry.resetAt) {
+      if (buckets.size >= 10_000) buckets.clear();
+      entry = { count: 0, resetAt: now + windowMs };
+      buckets.set(key, entry);
+    }
+    entry.count += 1;
+    if (entry.count > max) {
+      const retryAfterSec = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader("Retry-After", String(retryAfterSec));
+      return res.status(429).json({
+        error: message || "Too many requests. Please wait a moment and try again.",
+      });
+    }
+    next();
+  };
+}
+
+const authRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 25,
+  keyPrefix: "auth",
+  message: "Too many sign-in attempts. Please wait a few minutes and try again.",
+});
+
+const mutationRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  keyPrefix: "mut",
+  message: "Too many save or reward actions at once. Please wait a moment.",
+});
+
+const readRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 180,
+  keyPrefix: "read",
+  message: "Too many requests right now. Please wait a moment.",
+});
 
 // ---------------------------------------------------------------------------
 // Database & Dual-Parity In-Memory Store
@@ -62,19 +183,25 @@ let dbStatus = "memory-fallback";
 
 async function initDatabase() {
   if (!MONGODB_URI) {
-    console.info("[JurniPop] MONGODB_URI not set — running with in-memory + client localStorage fallback.");
+    if (IS_PRODUCTION) {
+      throw new Error(
+        "MONGODB_URI is required when NODE_ENV=production. Temporary in-memory storage is disabled in production."
+      );
+    }
+    console.info("[JurniPop] MONGODB_URI not set — running with in-memory + client localStorage fallback (development only).");
     dbStatus = "memory-fallback";
     return;
   }
 
   try {
     mongoClient = new MongoClient(MONGODB_URI, {
-      serverSelectionTimeoutMS: 3000,
-      connectTimeoutMS: 3000,
+      serverSelectionTimeoutMS: 5000,
+      connectTimeoutMS: 5000,
       autoSelectFamily: false,
     });
     await mongoClient.connect();
     const db = mongoClient.db(MONGODB_DB_NAME);
+    await db.command({ ping: 1 });
     cols = {
       users: db.collection("users"),
       progress: db.collection("player_progress"),
@@ -102,9 +229,12 @@ async function initDatabase() {
     dbStatus = "memory-fallback";
     const rawMsg = String(err?.message || "");
     const reason = /SSL alert number 80|tlsv1 alert/i.test(rawMsg)
-      ? "TLS handshake rejected (ensure Cloud Run egress or 0.0.0.0/0 is allowlisted in MongoDB Atlas Network Access)"
-      : "connection timed out or unreachable";
-    console.info(`[JurniPop] MongoDB unavailable (${reason}) — using in-memory + client localStorage fallback.`);
+      ? "TLS handshake rejected (ensure server outbound IP or 0.0.0.0/0 is allowlisted in MongoDB Atlas Network Access)"
+      : rawMsg || "connection timed out or unreachable";
+    if (IS_PRODUCTION) {
+      throw new Error(`MongoDB connection failed in production (${reason}). Refusing to start without a database.`);
+    }
+    console.info(`[JurniPop] MongoDB unavailable (${reason}) — using in-memory + client localStorage fallback (development only).`);
   }
 }
 
@@ -196,42 +326,61 @@ function parseCookies(cookieHeader) {
 }
 
 function setSessionCookie(res, req, token) {
-  const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
+  const isHttps = isHttpsRequest(req);
   const parts = [
     `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
     "Path=/",
     "HttpOnly",
     `Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`,
+    "SameSite=Lax",
   ];
   if (isHttps) {
-    parts.push("SameSite=None", "Secure", "Partitioned");
-  } else {
-    parts.push("SameSite=Lax");
+    parts.push("Secure");
   }
   res.setHeader("Set-Cookie", parts.join("; "));
 }
 
 function clearSessionCookie(res, req) {
-  const isHttps = req.secure || req.headers["x-forwarded-proto"] === "https";
-  const parts = [`${SESSION_COOKIE_NAME}=`, "Path=/", "HttpOnly", "Max-Age=0"];
+  const isHttps = isHttpsRequest(req);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    "Path=/",
+    "HttpOnly",
+    "Max-Age=0",
+    "SameSite=Lax",
+  ];
   if (isHttps) {
-    parts.push("SameSite=None", "Secure", "Partitioned");
-  } else {
-    parts.push("SameSite=Lax");
+    parts.push("Secure");
   }
   res.setHeader("Set-Cookie", parts.join("; "));
 }
 
-function isSameOriginRequest(req) {
-  const origin = req.headers.origin;
-  if (!origin) return true; // same-origin / server-to-server / curl
+function isAllowedOrigin(req, origin) {
+  if (!origin) return true;
   try {
     const parsed = new URL(origin);
-    const hostHeader = String(req.headers["x-forwarded-host"] || req.headers.host || "").split(",")[0].trim();
-    return parsed.host === hostHeader;
+    if (ALLOWED_ORIGINS.size > 0 && ALLOWED_ORIGINS.has(parsed.origin)) {
+      return true;
+    }
+    const hostHeader = String(req.headers["x-forwarded-host"] || req.headers.host || "")
+      .split(",")[0]
+      .trim()
+      .toLowerCase();
+    if (!hostHeader || parsed.host.toLowerCase() !== hostHeader) {
+      return false;
+    }
+    if (IS_PRODUCTION) {
+      const expectedProto = isHttpsRequest(req) ? "https:" : "http:";
+      if (parsed.protocol !== expectedProto) return false;
+    }
+    return true;
   } catch {
     return false;
   }
+}
+
+function isSameOriginRequest(req) {
+  return isAllowedOrigin(req, req.headers.origin);
 }
 
 function extractTokenFromReq(req) {
@@ -764,16 +913,41 @@ function sanitizeSavePayload(rawBody, existingDoc = null, isRegisteredOwner = fa
 // ---------------------------------------------------------------------------
 // API Routes: Health & Auth
 // ---------------------------------------------------------------------------
-app.get("/api/health", (_req, res) => {
-  res.json({
-    status: "ok",
-    database: dbStatus,
-    title: "JurniPop — Gulzar Village",
-    realtime: "socket.io",
-  });
+app.get("/api/health", async (_req, res) => {
+  if (dbStatus !== "mongodb" || !mongoClient) {
+    return res.status(503).json({
+      status: "error",
+      ok: false,
+      database: dbStatus,
+      mongodbConnected: false,
+      title: "JurniPop — Gulzar Village",
+      realtime: "socket.io",
+    });
+  }
+  try {
+    await mongoClient.db(MONGODB_DB_NAME).command({ ping: 1 }, { maxTimeMS: 2000 });
+    return res.status(200).json({
+      status: "ok",
+      ok: true,
+      database: "mongodb",
+      mongodbConnected: true,
+      title: "JurniPop — Gulzar Village",
+      realtime: "socket.io",
+    });
+  } catch (err) {
+    console.warn("[JurniPop] Health check MongoDB ping failed:", err?.message || err);
+    return res.status(503).json({
+      status: "error",
+      ok: false,
+      database: "mongodb-unreachable",
+      mongodbConnected: false,
+      title: "JurniPop — Gulzar Village",
+      realtime: "socket.io",
+    });
+  }
 });
 
-app.post("/api/auth/register", async (req, res) => {
+app.post("/api/auth/register", authRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -953,7 +1127,7 @@ app.post("/api/auth/register", async (req, res) => {
   }
 });
 
-app.post("/api/auth/login", async (req, res) => {
+app.post("/api/auth/login", authRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -998,7 +1172,7 @@ app.post("/api/auth/logout", (req, res) => {
   return res.json({ ok: true });
 });
 
-app.get("/api/auth/me", async (req, res) => {
+app.get("/api/auth/me", readRateLimiter, async (req, res) => {
   if (!req.authUser) {
     return res.json({ authenticated: false, user: null, save: null, source: dbStatus });
   }
@@ -1024,7 +1198,7 @@ async function isRegisteredAccountId(playerId) {
   return Boolean(user);
 }
 
-app.get("/api/progress/:playerId", async (req, res) => {
+app.get("/api/progress/:playerId", readRateLimiter, async (req, res) => {
   const playerId = sanitizePlayerId(req.params.playerId);
   if (!playerId) return res.status(400).json({ error: "Invalid player ID." });
 
@@ -1048,7 +1222,7 @@ app.get("/api/progress/:playerId", async (req, res) => {
   }
 });
 
-app.post("/api/progress/save", async (req, res) => {
+app.post("/api/progress/save", mutationRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -1073,7 +1247,7 @@ app.post("/api/progress/save", async (req, res) => {
   }
 });
 
-app.delete("/api/progress/:playerId", async (req, res) => {
+app.delete("/api/progress/:playerId", mutationRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -1097,7 +1271,7 @@ app.delete("/api/progress/:playerId", async (req, res) => {
 // ---------------------------------------------------------------------------
 // API Routes: Server-Validated Mission Completion, Leaderboards & Challenges
 // ---------------------------------------------------------------------------
-app.post("/api/missions/complete", async (req, res) => {
+app.post("/api/missions/complete", mutationRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -1457,7 +1631,7 @@ app.post("/api/missions/complete", async (req, res) => {
   });
 });
 
-app.get("/api/leaderboard", async (req, res) => {
+app.get("/api/leaderboard", readRateLimiter, async (req, res) => {
   const type = ["global", "weekly", "mission"].includes(req.query.type) ? req.query.type : "global";
   const missionId = Number(req.query.missionId) || 1;
   const { weekKey, weekResetAt } = getWeekWindow();
@@ -1493,7 +1667,7 @@ app.get("/api/leaderboard", async (req, res) => {
   }
 });
 
-app.get("/api/challenges", async (req, res) => {
+app.get("/api/challenges", readRateLimiter, async (req, res) => {
   const dayKey = getDayKey();
   const { weekKey, weekResetAt } = getWeekWindow();
   const dailyResetAt = getNextDayResetIso();
@@ -1525,7 +1699,7 @@ app.get("/api/challenges", async (req, res) => {
   });
 });
 
-app.get("/api/profile/stats", async (req, res) => {
+app.get("/api/profile/stats", readRateLimiter, async (req, res) => {
   if (!req.authUser) {
     return res.status(401).json({ error: "Please log in to see your player profile." });
   }
@@ -1567,7 +1741,7 @@ function isRewardedAdConfigured() {
   return Boolean(REWARDED_AD_PROVIDER && REWARDED_AD_SECRET);
 }
 
-app.get("/api/rewards/config", (_req, res) => {
+app.get("/api/rewards/config", readRateLimiter, (_req, res) => {
   const adsEnabled = isRewardedAdConfigured();
   return res.json({
     adsEnabled,
@@ -1579,7 +1753,7 @@ app.get("/api/rewards/config", (_req, res) => {
   });
 });
 
-app.post("/api/rewards/claim-keys", async (req, res) => {
+app.post("/api/rewards/claim-keys", mutationRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -1642,7 +1816,7 @@ app.post("/api/rewards/claim-keys", async (req, res) => {
   });
 });
 
-app.post("/api/rewards/use-rescue-key", async (req, res) => {
+app.post("/api/rewards/use-rescue-key", mutationRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -1683,7 +1857,7 @@ app.post("/api/rewards/use-rescue-key", async (req, res) => {
   });
 });
 
-app.post("/api/rewards/ad-complete", async (req, res) => {
+app.post("/api/rewards/ad-complete", mutationRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -1763,7 +1937,7 @@ app.post("/api/rewards/ad-complete", async (req, res) => {
   });
 });
 
-app.post("/api/shop/unlock", async (req, res) => {
+app.post("/api/shop/unlock", mutationRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -1797,7 +1971,7 @@ app.post("/api/shop/unlock", async (req, res) => {
   return res.json({ ok: true, save: nextSave, unlocked: item });
 });
 
-app.post("/api/avatar/equip", async (req, res) => {
+app.post("/api/avatar/equip", mutationRateLimiter, async (req, res) => {
   if (!isSameOriginRequest(req)) {
     return res.status(403).json({ error: "Blocked from outside site." });
   }
@@ -1899,7 +2073,23 @@ function findSameRoomTargetSocketId(senderPlayer, targetUserId) {
 function attachSocketServer(httpServer) {
   io = new SocketIOServer(httpServer, {
     path: "/socket.io",
-    cors: { origin: true, credentials: true },
+    maxHttpBufferSize: 1e5,
+    cors: {
+      origin(origin, callback) {
+        if (origin && ALLOWED_ORIGINS.has(origin)) {
+          return callback(null, true);
+        }
+        return callback(null, false);
+      },
+      credentials: true,
+    },
+    allowRequest(req, callback) {
+      const origin = req.headers.origin;
+      if (origin && !isAllowedOrigin(req, origin)) {
+        return callback("Origin not allowed", false);
+      }
+      return callback(null, true);
+    },
   });
 
   io.use(async (socket, next) => {
